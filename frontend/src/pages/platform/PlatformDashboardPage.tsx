@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api'
 import { formatDateTime } from '../../lib/format'
 import {
+  Badge,
   Button,
   Card,
   EmptyState,
@@ -48,11 +49,23 @@ type AuditEntry = {
   actorEmail: string | null
 }
 
+type EmailNotification = {
+  id: string
+  recipientEmail: string
+  subject: string
+  status: string
+  attempts: number
+  lastError: string | null
+  createdAt: string
+  sentAt: string | null
+}
+
 export function PlatformDashboardPage() {
   const [organizations, setOrganizations] = useState<OrganizationSummary[]>([])
   const [worker, setWorker] = useState<WorkerStatus | null>(null)
   const [settings, setSettings] = useState<Settings | null>(null)
   const [audit, setAudit] = useState<AuditEntry[]>([])
+  const [notifications, setNotifications] = useState<EmailNotification[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -66,16 +79,18 @@ export function PlatformDashboardPage() {
     setLoading(true)
     setError('')
     try {
-      const [orgs, workerStatus, platformSettings, auditEntries] = await Promise.all([
+      const [orgs, workerStatus, platformSettings, auditEntries, emailNotifications] = await Promise.all([
         api<OrganizationSummary[]>('/api/platform/organizations'),
         api<WorkerStatus>('/api/platform/worker-status'),
         api<Settings>('/api/platform/settings'),
         api<AuditEntry[]>('/api/platform/audit'),
+        api<EmailNotification[]>('/api/platform/notifications'),
       ])
       setOrganizations(orgs)
       setWorker(workerStatus)
       setSettings(platformSettings)
       setAudit(auditEntries)
+      setNotifications(emailNotifications)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load the platform console.')
     } finally {
@@ -275,6 +290,36 @@ export function PlatformDashboardPage() {
                       </p>
                     </div>
                     <span className="shrink-0 text-xs text-slate-400">{formatDateTime(entry.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+
+          <Card
+            title="Email notifications"
+            description="Delivery attempts recorded by the background sender."
+          >
+            {notifications.length === 0 ? (
+              <EmptyState title="No notifications sent yet" />
+            ) : (
+              <ul className="divide-y divide-slate-100 text-sm">
+                {notifications.slice(0, 10).map((notification) => (
+                  <li key={notification.id} className="py-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate font-medium text-slate-800">{notification.subject}</p>
+                      <Badge
+                        label={notification.status}
+                        tone={
+                          notification.status === 'Sent' ? 'ok' : notification.status === 'Failed' ? 'bad' : 'warn'
+                        }
+                      />
+                    </div>
+                    <p className="text-xs text-slate-500">
+                      {notification.recipientEmail} · attempts {notification.attempts} ·{' '}
+                      {formatDateTime(notification.createdAt)}
+                      {notification.lastError ? ` · ${notification.lastError}` : ''}
+                    </p>
                   </li>
                 ))}
               </ul>

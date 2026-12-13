@@ -3,14 +3,14 @@
 Open-source endpoint monitoring, incident response and public status platform.
 Self-hostable, with a Platform Manager console, an organization workspace and a public status page.
 
-This repository is being built chunk by chunk from the development plan. **Chunks 0–5 are complete**: project skeleton, login and access model, platform console and endpoint inventory, the monitoring worker, uptime history, and the organization workspace.
+This repository is being built chunk by chunk from the development plan. **Chunks 0–8 are complete**: project skeleton, login and access model, platform console and endpoint inventory, the monitoring worker, uptime history, the organization workspace, incident management, real-time updates with notifications, and public status pages.
 
 ## Project layout
 
 ```
 incidenthub/
 ├── backend/
-│   ├── IncidentHub.sln               # .NET solution
+│   ├──  IncidentHub.slnx              # .NET solution
 │   ├── Dockerfile                    # builds and runs the API
 │   ├── src/IncidentHub.Api/           # ASP.NET Core Web API (the backend)
 │   │   ├── Program.cs                # startup, PostgreSQL pool, CORS, /api/health
@@ -30,7 +30,7 @@ Plain-language map:
 
 - **backend** is the .NET API. `Program.cs` wires it together.
   - `Data/` holds the EF Core entities, database context and migrations.
-  - `Features/` holds one folder per product area (Auth, Platform, Organizations, Monitoring).
+  - `Features/` holds one folder per product area (Auth, Platform, Organizations, Monitoring, Incidents, Realtime, Notifications, StatusPages).
   - `Monitoring/` holds the background worker, the HTTP checker and the SSRF guard.
 - **frontend** is the React + TypeScript app with Tailwind CSS.
   - `layouts/` has the platform console and organization workspace shells.
@@ -129,12 +129,17 @@ Monitoring only allows ports 80 and 443 by default (`Monitoring:AllowedPorts`). 
 
 - Cookie login, registration, logout, password hashing (PBKDF2) and platform-manager separation.
 - Organization membership with Owner/Member roles, invitations with links, removal, leaving and ownership transfer.
-- Platform console: organizations, services, monitors, monitoring limits, worker status and audit history.
+- Platform console: organizations, services, monitors, monitoring limits, worker status, audit history and email delivery log.
 - HTTP/HTTPS monitoring worker with intervals, timeouts, expected status, failure/recovery thresholds and SSRF protection.
 - Uptime history (24 hours, 7 days, 30 days, 90 days) and paginated check history.
-- Organization workspace: overview, services and settings.
+- Organization workspace: overview, services, incidents and settings.
+- Incident management: severity, status flow, affected services, incident commander, internal notes vs public updates and an append-only timeline.
+- Real-time updates over SignalR (organization-scoped groups) and background email notifications with deduplication and retry.
+- Public status page per organization: overall status, service groups, uptime, 24-hour history strip, active incidents with public updates and resolved-incident history.
 
-Not built yet: incidents, real-time updates, public status pages, issue reports, webhooks and postmortems (chunks 6–12).
+The default email sender only writes to the application log (`LogEmailSender`). Replace its registration in `Program.cs` with an SMTP or provider implementation to deliver real email; queued messages, retries and deduplication already work.
+
+Not built yet: outside issue reports and subscriptions, maintenance windows, postmortems, webhooks and production hardening (chunks 9–12).
 
 ## Build status
 
@@ -144,9 +149,9 @@ Not built yet: incidents, real-time updates, public status pages, issue reports,
 - [x] Chunk 3 — endpoint monitoring worker
 - [x] Chunk 4 — monitoring dashboard and uptime history
 - [x] Chunk 5 — organization workspace and members
-- [ ] Chunk 6 — incident management
-- [ ] Chunk 7 — real-time updates and notifications
-- [ ] Chunk 8 — public status pages
+- [x] Chunk 6 — incident management
+- [x] Chunk 7 — real-time updates and notifications
+- [x] Chunk 8 — public status pages
 - [ ] Chunk 9 — outside issue reports and subscriptions
 - [ ] Chunk 10 — maintenance, public updates and postmortems
 - [ ] Chunk 11 — webhooks and external alerts

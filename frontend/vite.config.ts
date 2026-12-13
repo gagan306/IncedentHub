@@ -9,6 +9,7 @@ export default defineConfig({
     // During local development the API runs on port 5000.
     proxy: {
       '/api': 'http://localhost:5000',
+      '/hubs': { target: 'http://localhost:5000', ws: true },
     },
   },
 })

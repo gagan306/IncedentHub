@@ -15,6 +15,8 @@ type Organization = {
 const tabs = [
   { to: '', label: 'Overview', end: true },
   { to: 'services', label: 'Services', end: false },
+  { to: 'incidents', label: 'Incidents', end: false },
+  { to: 'status-page', label: 'Status page', end: false },
   { to: 'settings', label: 'Settings', end: false },
 ]
 

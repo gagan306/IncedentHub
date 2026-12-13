@@ -3,9 +3,13 @@ using IncidentHub.Api;
 using IncidentHub.Api.Common;
 using IncidentHub.Api.Data;
 using IncidentHub.Api.Features.Auth;
+using IncidentHub.Api.Features.Incidents;
 using IncidentHub.Api.Features.Monitoring;
+using IncidentHub.Api.Features.Notifications;
 using IncidentHub.Api.Features.Organizations;
 using IncidentHub.Api.Features.Platform;
+using IncidentHub.Api.Features.Realtime;
+using IncidentHub.Api.Features.StatusPages;
 using IncidentHub.Api.Monitoring;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.EntityFrameworkCore;
@@ -98,6 +102,14 @@ builder.Services.AddSingleton(_ =>
 });
 builder.Services.AddHostedService<MonitorWorker>();
 
+// Real-time updates and background email delivery.
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<RealtimeNotifier>();
+builder.Services.AddSingleton<EmailQueue>();
+builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
+builder.Services.AddScoped<IncidentNotificationService>();
+builder.Services.AddHostedService<EmailDispatchService>();
+
 var app = builder.Build();
 
 if (app.Environment.IsDevelopment())
@@ -156,6 +168,9 @@ app.MapAuthEndpoints();
 app.MapPlatformEndpoints();
 app.MapOrganizationEndpoints();
 app.MapMonitorEndpoints();
+app.MapIncidentEndpoints();
+app.MapStatusPageEndpoints();
+app.MapHub<RealtimeHub>("/hubs/realtime");
 
 app.Run();
 

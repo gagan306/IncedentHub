@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, ApiError } from '../../lib/api'
 import { formatRelative } from '../../lib/format'
+import { useRealtime } from '../../lib/realtime'
 import {
   Badge,
   Card,
@@ -38,22 +39,26 @@ export function OrgServicesPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => {
-    let cancelled = false
-    api<Service[]>(`/api/organizations/${orgId}/services`)
-      .then((data) => {
-        if (!cancelled) setServices(data)
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof ApiError ? err.message : 'Could not load services.')
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
+  const load = useCallback(async () => {
+    setError('')
+    try {
+      setServices(await api<Service[]>(`/api/organizations/${orgId}/services`))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load services.')
+    } finally {
+      setLoading(false)
     }
   }, [orgId])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const live = useRealtime(orgId, {
+    onMonitorChanged: () => {
+      void load()
+    },
+  })
 
   if (loading) return <Spinner label="Loading services…" />
 
@@ -62,6 +67,7 @@ export function OrgServicesPage() {
       <PageHeader
         title="Services"
         description="Services assigned to this organization and their monitors. Changes are made by the Platform Manager."
+        actions={<Badge label={live ? 'Live updates on' : 'Live updates offline'} tone={live ? 'ok' : 'neutral'} />}
       />
       {error && <ErrorBox message={error} />}
       {!error && services.length === 0 && (

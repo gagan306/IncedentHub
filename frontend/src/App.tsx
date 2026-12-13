@@ -12,6 +12,10 @@ import { PlatformMonitorsPage } from './pages/platform/PlatformMonitorsPage'
 import { OrgOverviewPage } from './pages/org/OrgOverviewPage'
 import { OrgServicesPage } from './pages/org/OrgServicesPage'
 import { OrgSettingsPage } from './pages/org/OrgSettingsPage'
+import { IncidentsPage } from './pages/org/IncidentsPage'
+import { IncidentDetailPage } from './pages/org/IncidentDetailPage'
+import { StatusPageSettingsPage } from './pages/org/StatusPageSettingsPage'
+import { PublicStatusPage } from './pages/PublicStatusPage'
 
 function RequireAuth() {
   const { me, loading } = useAuth()
@@ -46,6 +50,7 @@ function App() {
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/invite/:token" element={<InvitePage />} />
+      <Route path="/status/:slug" element={<PublicStatusPage />} />
 
       <Route element={<RequireAuth />}>
         <Route path="/" element={<HomePage />} />
@@ -61,6 +66,9 @@ function App() {
         <Route path="/org/:orgId" element={<OrgLayout />}>
           <Route index element={<OrgOverviewPage />} />
           <Route path="services" element={<OrgServicesPage />} />
+          <Route path="incidents" element={<IncidentsPage />} />
+          <Route path="incidents/:id" element={<IncidentDetailPage />} />
+          <Route path="status-page" element={<StatusPageSettingsPage />} />
           <Route path="settings" element={<OrgSettingsPage />} />
           <Route path="monitors/:id" element={<MonitorDetailPage />} />
         </Route>

@@ -145,3 +145,129 @@ public class AuditLog
     public string? Description { get; set; }
     public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
 }
+
+public enum IncidentSeverity
+{
+    Minor,
+    Major,
+    Critical,
+}
+
+public enum IncidentStatus
+{
+    Reported,
+    Investigating,
+    Identified,
+    Monitoring,
+    Resolved,
+}
+
+public enum UpdateVisibility
+{
+    Internal,
+    Public,
+}
+
+public class Incident
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public string Title { get; set; } = "";
+    public string Description { get; set; } = "";
+    public IncidentSeverity Severity { get; set; } = IncidentSeverity.Minor;
+    public IncidentStatus Status { get; set; } = IncidentStatus.Reported;
+    public Guid? CommanderUserId { get; set; }
+    public DateTimeOffset StartedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? ResolvedAt { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Organization? Organization { get; set; }
+    public List<IncidentService> Services { get; set; } = [];
+    public List<IncidentUpdate> Updates { get; set; } = [];
+    public List<IncidentTimeline> Timeline { get; set; } = [];
+}
+
+public class IncidentService
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid IncidentId { get; set; }
+    public Guid ServiceId { get; set; }
+
+    public Incident? Incident { get; set; }
+    public Service? Service { get; set; }
+}
+
+public class IncidentUpdate
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid IncidentId { get; set; }
+    public Guid? AuthorUserId { get; set; }
+    public string Message { get; set; } = "";
+    public UpdateVisibility Visibility { get; set; } = UpdateVisibility.Internal;
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Incident? Incident { get; set; }
+    public User? Author { get; set; }
+}
+
+public class IncidentTimeline
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid IncidentId { get; set; }
+    public Guid? ActorUserId { get; set; }
+    public string EventType { get; set; } = "";
+    public string Description { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Incident? Incident { get; set; }
+}
+
+public enum EmailStatus
+{
+    Pending,
+    Sent,
+    Failed,
+}
+
+public class EmailNotification
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid? OrganizationId { get; set; }
+    public Guid? IncidentId { get; set; }
+    public string RecipientEmail { get; set; } = "";
+    public string Subject { get; set; } = "";
+    public string Body { get; set; } = "";
+    public EmailStatus Status { get; set; } = EmailStatus.Pending;
+    public int Attempts { get; set; }
+    public string? LastError { get; set; }
+    public string DedupKey { get; set; } = "";
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset? SentAt { get; set; }
+}
+
+public class StatusPage
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid OrganizationId { get; set; }
+    public string Name { get; set; } = "";
+    public string Slug { get; set; } = "";
+    public bool IsPublished { get; set; }
+    public DateTimeOffset CreatedAt { get; set; } = DateTimeOffset.UtcNow;
+    public DateTimeOffset UpdatedAt { get; set; } = DateTimeOffset.UtcNow;
+
+    public Organization? Organization { get; set; }
+    public List<StatusPageService> Services { get; set; } = [];
+}
+
+public class StatusPageService
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public Guid StatusPageId { get; set; }
+    public Guid ServiceId { get; set; }
+    public int DisplayOrder { get; set; }
+
+    public StatusPage? StatusPage { get; set; }
+    public Service? Service { get; set; }
+}
+

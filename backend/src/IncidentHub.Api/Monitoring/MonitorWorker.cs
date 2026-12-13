@@ -1,4 +1,5 @@
 using IncidentHub.Api.Data;
+using IncidentHub.Api.Features.Realtime;
 using Microsoft.EntityFrameworkCore;
 using Monitor = IncidentHub.Api.Data.Monitor;
 
@@ -13,6 +14,7 @@ namespace IncidentHub.Api.Monitoring;
 public sealed class MonitorWorker(
     IServiceScopeFactory scopeFactory,
     MonitorChecker checker,
+    RealtimeNotifier realtime,
     ILogger<MonitorWorker> logger) : BackgroundService
 {
     private const int MaxChecksPerRound = 10;
@@ -111,6 +113,15 @@ public sealed class MonitorWorker(
                 }
 
                 await db.SaveChangesAsync(cancellationToken);
+
+                if (monitor.Service?.OrganizationId is Guid organizationId)
+                {
+                    await realtime.MonitorChangedAsync(
+                        organizationId,
+                        monitor.Id,
+                        monitor.Status.ToString(),
+                        monitor.Service.CurrentStatus.ToString());
+                }
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {

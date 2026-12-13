@@ -57,6 +57,7 @@ public static class PlatformEndpoints
         group.MapPut("/settings", UpdateSettingsAsync);
         group.MapGet("/worker-status", GetWorkerStatusAsync);
         group.MapGet("/audit", GetAuditAsync);
+        group.MapGet("/notifications", GetNotificationsAsync);
 
         return group;
     }
@@ -561,6 +562,27 @@ public static class PlatformEndpoints
             .ToListAsync(cancellationToken);
 
         return Results.Ok(entries);
+    }
+
+    private static async Task<IResult> GetNotificationsAsync(AppDbContext db, CancellationToken cancellationToken)
+    {
+        var items = await db.EmailNotifications
+            .OrderByDescending(n => n.CreatedAt)
+            .Take(50)
+            .Select(n => new
+            {
+                n.Id,
+                n.RecipientEmail,
+                n.Subject,
+                n.Status,
+                n.Attempts,
+                n.LastError,
+                n.CreatedAt,
+                n.SentAt,
+            })
+            .ToListAsync(cancellationToken);
+
+        return Results.Ok(items);
     }
 
     public static List<int> AllowedPorts(IConfiguration configuration)
