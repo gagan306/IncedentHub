@@ -22,6 +22,8 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: Host=db;Port=5432;Database=${POSTGRES_DB:-incidenthub};Username=${POSTGRES_USER:-incidenthub};Password=${POSTGRES_PASSWORD:-incidenthub}
+      Bootstrap__PlatformManagerEmail: ${PLATFORM_MANAGER_EMAIL:-admin@incidenthub.local}
+      Bootstrap__PlatformManagerPassword: ${PLATFORM_MANAGER_PASSWORD:-ChangeMe123!}
     depends_on:
       db:
         condition: service_healthy

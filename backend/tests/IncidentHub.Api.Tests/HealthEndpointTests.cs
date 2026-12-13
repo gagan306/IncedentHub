@@ -24,7 +24,7 @@ public class HealthEndpointTests : IClassFixture<WebApplicationFactory<Program>>
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("ok", body.GetProperty("status").GetString());
         Assert.Equal("IncidentHub.Api", body.GetProperty("service").GetString());
-        // No database is configured in the test environment.
-        Assert.Equal("not configured", body.GetProperty("database").GetString());
+        // No PostgreSQL is configured in the test environment.
+        Assert.Equal("in-memory (development)", body.GetProperty("database").GetString());
     }
 }

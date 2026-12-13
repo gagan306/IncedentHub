@@ -3,7 +3,7 @@
 Open-source endpoint monitoring, incident response and public status platform.
 Self-hostable, with a Platform Manager console, an organization workspace and a public status page.
 
-This repository is being built chunk by chunk from the development plan. **Chunk 0 is complete**: project skeleton, health endpoint, PostgreSQL connection setup, Docker Compose and CI.
+This repository is being built chunk by chunk from the development plan. **Chunks 0–5 are complete**: project skeleton, login and access model, platform console and endpoint inventory, the monitoring worker, uptime history, and the organization workspace.
 
 ## Project layout
 
@@ -29,7 +29,13 @@ incidenthub/
 Plain-language map:
 
 - **backend** is the .NET API. `Program.cs` wires it together.
+  - `Data/` holds the EF Core entities, database context and migrations.
+  - `Features/` holds one folder per product area (Auth, Platform, Organizations, Monitoring).
+  - `Monitoring/` holds the background worker, the HTTP checker and the SSRF guard.
 - **frontend** is the React + TypeScript app with Tailwind CSS.
+  - `layouts/` has the platform console and organization workspace shells.
+  - `pages/` has the login, platform, organization and monitor history screens.
+  - `lib/` has the API client, auth context and formatting helpers.
 - **docker-compose.yml** starts the database, API and web server together.
 - **.github/workflows/ci.yml** runs builds and tests automatically.
 
@@ -47,6 +53,15 @@ Then open:
 - Web app: http://localhost:8080
 - API health: http://localhost:5000/api/health
 - PostgreSQL: localhost:5432
+
+The first platform manager is created on startup from these variables (defaults shown):
+
+- Email: `admin@incidenthub.local`
+- Password: `ChangeMe123!`
+
+Change them in `.env` before exposing the installation to anyone.
+
+The database schema is migrated automatically when the API starts.
 
 Stop it with `docker compose down` (add `-v` to also delete the database volume).
 
@@ -79,6 +94,8 @@ Set the database connection for the backend with an environment variable:
 export ConnectionStrings__Default="Host=localhost;Port=5432;Database=incidenthub;Username=incidenthub;Password=incidenthub"
 ```
 
+Without a connection string, Development uses an in-memory store (data is lost on restart). Other environments refuse to start without a database.
+
 ## Tests
 
 ```bash
@@ -101,20 +118,32 @@ cd frontend && npm run lint && npm run build
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `ConnectionStrings__Default` | PostgreSQL connection string | empty (health reports "not configured") |
+| `ConnectionStrings__Default` | PostgreSQL connection string | empty |
 | `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | database credentials for Compose | `incidenthub` |
 | `API_PORT` / `WEB_PORT` / `DB_PORT` | host ports | `5000` / `8080` / `5432` |
+| `PLATFORM_MANAGER_EMAIL` / `PLATFORM_MANAGER_PASSWORD` | bootstrap platform manager | `admin@incidenthub.local` / `ChangeMe123!` |
 
-Never commit real secrets. Use `.env` locally and a secret store in production.
+Monitoring only allows ports 80 and 443 by default (`Monitoring:AllowedPorts`). Private, loopback, link-local and cloud-metadata addresses are blocked, and DNS results are checked again at connection time to reduce DNS rebinding risk.
+
+## What works now
+
+- Cookie login, registration, logout, password hashing (PBKDF2) and platform-manager separation.
+- Organization membership with Owner/Member roles, invitations with links, removal, leaving and ownership transfer.
+- Platform console: organizations, services, monitors, monitoring limits, worker status and audit history.
+- HTTP/HTTPS monitoring worker with intervals, timeouts, expected status, failure/recovery thresholds and SSRF protection.
+- Uptime history (24 hours, 7 days, 30 days, 90 days) and paginated check history.
+- Organization workspace: overview, services and settings.
+
+Not built yet: incidents, real-time updates, public status pages, issue reports, webhooks and postmortems (chunks 6–12).
 
 ## Build status
 
 - [x] Chunk 0 — project setup, health endpoint, Docker, CI
-- [ ] Chunk 1 — login, platform manager and organization access
-- [ ] Chunk 2 — platform manager dashboard and endpoint inventory
-- [ ] Chunk 3 — endpoint monitoring worker
-- [ ] Chunk 4 — monitoring dashboard and uptime history
-- [ ] Chunk 5 — organization workspace and members
+- [x] Chunk 1 — login, platform manager and organization access
+- [x] Chunk 2 — platform manager dashboard and endpoint inventory
+- [x] Chunk 3 — endpoint monitoring worker
+- [x] Chunk 4 — monitoring dashboard and uptime history
+- [x] Chunk 5 — organization workspace and members
 - [ ] Chunk 6 — incident management
 - [ ] Chunk 7 — real-time updates and notifications
 - [ ] Chunk 8 — public status pages

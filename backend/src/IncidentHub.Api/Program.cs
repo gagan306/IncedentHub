@@ -1,31 +1,102 @@
+using System.Text.Json.Serialization;
+using IncidentHub.Api;
+using IncidentHub.Api.Common;
+using IncidentHub.Api.Data;
+using IncidentHub.Api.Features.Auth;
+using IncidentHub.Api.Features.Monitoring;
+using IncidentHub.Api.Features.Organizations;
+using IncidentHub.Api.Features.Platform;
+using IncidentHub.Api.Monitoring;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// OpenAPI document generation (served at /openapi/v1.json in development).
 builder.Services.AddOpenApi();
 
-// A single shared PostgreSQL connection pool for the whole application.
-// The connection string comes from configuration or the
-// ConnectionStrings__Default environment variable. It is intentionally
-// optional so the API can still start (and report "not configured") when
-// no database is available, for example in unit tests.
 var connectionString = builder.Configuration.GetConnectionString("Default");
-if (!string.IsNullOrWhiteSpace(connectionString))
+var hasDatabase = !string.IsNullOrWhiteSpace(connectionString);
+
+if (!hasDatabase && !builder.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException(
+        "ConnectionStrings:Default is required outside Development. "
+        + "Set the ConnectionStrings__Default environment variable.");
+}
+
+// One shared PostgreSQL pool for the whole application.
+if (hasDatabase)
 {
     builder.Services.AddSingleton(_ => new NpgsqlDataSourceBuilder(connectionString).Build());
 }
 
-// The React app runs on http://localhost:5173 during local development.
-// In the Docker setup the web server proxies /api to this API, so the
-// browser sees one origin and CORS is not needed in production.
+// In Development without a database, an in-memory store keeps the app usable.
+// It is never used in other environments (see the check above).
+builder.Services.AddDbContext<AppDbContext>(options =>
+{
+    if (hasDatabase)
+    {
+        options.UseNpgsql(connectionString);
+    }
+    else
+    {
+        options.UseInMemoryDatabase("incidenthub-development");
+    }
+});
+
+builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationScheme)
+    .AddCookie(options =>
+    {
+        options.Cookie.Name = "incidenthub_auth";
+        options.Cookie.HttpOnly = true;
+        options.Cookie.SameSite = SameSiteMode.Lax;
+        options.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+        options.ExpireTimeSpan = TimeSpan.FromDays(7);
+        options.SlidingExpiration = true;
+        // API clients get status codes, not HTML redirects.
+        options.Events.OnRedirectToLogin = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            return Task.CompletedTask;
+        };
+        options.Events.OnRedirectToAccessDenied = context =>
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return Task.CompletedTask;
+        };
+    });
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy(AuthExtensions.PlatformManagerPolicy, policy =>
+        policy.RequireClaim(AuthExtensions.PlatformManagerClaim, "true"));
+});
+
+builder.Services.ConfigureHttpJsonOptions(options =>
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+});
+
+// Cookies must be allowed from the dev frontend origin.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
     ?? ["http://localhost:5173"];
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
-        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod());
+        policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials());
 });
+
+// The monitoring worker shares one SSRF-protected HTTP client.
+builder.Services.AddSingleton(_ =>
+{
+    var httpClient = new HttpClient(SsrfProtectedHandler.Create())
+    {
+        Timeout = Timeout.InfiniteTimeSpan, // each check sets its own timeout
+    };
+    return new MonitorChecker(httpClient);
+});
+builder.Services.AddHostedService<MonitorWorker>();
 
 var app = builder.Build();
 
@@ -34,10 +105,21 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.UseCors();
+// Apply migrations and create the first platform manager if configured.
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    if (db.Database.IsRelational())
+    {
+        await MigrateWithRetryAsync(db, app.Logger);
+        await Bootstrap.SeedPlatformManagerAsync(db, app.Configuration, app.Logger);
+    }
+}
 
-// Simple health endpoint used by Docker, CI and the frontend.
-// It reports the API itself and whether the database answers a quick query.
+app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapGet("/api/health", async (IServiceProvider services, CancellationToken cancellationToken) =>
 {
     var database = "not configured";
@@ -52,9 +134,12 @@ app.MapGet("/api/health", async (IServiceProvider services, CancellationToken ca
         }
         catch (Exception)
         {
-            // Do not leak connection details to the caller.
             database = "unavailable";
         }
+    }
+    else if (!hasDatabase)
+    {
+        database = "in-memory (development)";
     }
 
     return Results.Ok(new
@@ -67,7 +152,29 @@ app.MapGet("/api/health", async (IServiceProvider services, CancellationToken ca
 })
 .WithName("GetHealth");
 
+app.MapAuthEndpoints();
+app.MapPlatformEndpoints();
+app.MapOrganizationEndpoints();
+app.MapMonitorEndpoints();
+
 app.Run();
+
+static async Task MigrateWithRetryAsync(AppDbContext db, ILogger logger)
+{
+    for (var attempt = 1; attempt <= 10; attempt++)
+    {
+        try
+        {
+            await db.Database.MigrateAsync();
+            return;
+        }
+        catch (Exception error) when (attempt < 10)
+        {
+            logger.LogWarning("Database migration attempt {Attempt} failed: {Message}", attempt, error.Message);
+            await Task.Delay(TimeSpan.FromSeconds(2));
+        }
+    }
+}
 
 // Needed so integration tests can start the app with WebApplicationFactory<Program>.
 public partial class Program;
